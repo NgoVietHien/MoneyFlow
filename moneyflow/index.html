@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Ứng dụng quản lý thu nhập và chi tiêu cá nhân">
+  <title>MoneyFlow – Quản lý thu chi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <!-- SheetJS: dùng để xuất file Excel .xlsx -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
+</head>
+<body>
+
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="#"><span class="brand-mark">₫</span><span>Money<span class="brand-accent">Flow</span></span></a>
+      <div class="auth-heading">
+        <div class="eyebrow">KHÔNG GIAN TÀI CHÍNH CỦA BẠN</div>
+        <h1 id="authTitle">Chào mừng trở lại</h1>
+        <p id="authSubtitle">Đăng nhập để tiếp tục quản lý thu chi.</p>
+      </div>
+      <form id="authForm">
+        <div class="form-group">
+          <label for="authEmail">Email</label>
+          <input id="authEmail" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Mật khẩu</label>
+          <div class="password-field">
+            <input id="authPassword" type="password" autocomplete="current-password" required minlength="6" placeholder="Nhập mật khẩu">
+            <button type="button" id="togglePassword" class="password-toggle">Hiện</button>
+          </div>
+        </div>
+        <div class="form-group hidden" id="confirmPasswordGroup">
+          <label for="authConfirmPassword">Xác nhận mật khẩu</label>
+          <input id="authConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Nhập lại mật khẩu">
+        </div>
+        <p id="authError" class="auth-error" aria-live="polite"></p>
+        <button class="btn btn-primary auth-submit" id="authSubmit" type="submit">Đăng nhập</button>
+      </form>
+      <p class="auth-switch" id="authSwitchText">Chưa có tài khoản? <button type="button" id="switchAuth">Tạo tài khoản</button></p>
+      <p class="auth-help">Đăng ký bằng email. Nếu dự án bật xác nhận email, hãy mở email để xác nhận trước khi đăng nhập.</p>
+      <p class="auth-disclaimer">Tài khoản và dữ liệu được quản lý trực tuyến bằng Supabase. Không chia sẻ mật khẩu hoặc mã API bí mật.</p>
+    </div>
+  </section>
+
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">₫</span><span>Money<span class="brand-accent">Flow</span></span></a>
+      <div class="side-label">TỔNG QUAN</div>
+      <button class="nav-item active" data-view="dashboard"><span>▦</span> Tổng quan</button>
+      <button class="nav-item" data-view="transactions"><span>⇄</span> Giao dịch</button>
+      <button class="nav-item" data-view="reports"><span>▤</span> Báo cáo</button>
+      <div class="side-note">
+        <div class="note-icon">✦</div>
+        <strong>Kiểm soát tài chính</strong>
+        <p>Ghi lại mỗi khoản thu chi để hiểu rõ dòng tiền của bạn.</p>
+      </div>
+      <div class="sidebar-footer">Dữ liệu được đồng bộ an toàn qua tài khoản của bạn.</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">QUẢN LÝ TÀI CHÍNH CÁ NHÂN</div>
+          <h1 id="pageTitle">Tổng quan</h1>
+        </div>
+        <div class="top-actions">
+          <span class="today" id="todayLabel"></span><span class="signed-in-email" id="signedInEmail"></span>
+          <button class="btn btn-light logout-btn" id="logoutButton" type="button">Đăng xuất</button>
+          <button class="btn btn-primary" id="openAdd"><span>＋</span> Thêm giao dịch</button>
+        </div>
+      </header>
+
+      <section id="dashboardView" class="view">
+        <div class="welcome-row">
+          <div><h2>Bức tranh tài chính của bạn</h2><p>Theo dõi thu nhập, chi tiêu và số dư trong một nơi.</p></div>
+          <div class="month-control"><label for="dashboardMonth">Tháng</label><input type="month" id="dashboardMonth"></div>
+        </div>
+        <div class="summary-grid">
+          <article class="summary-card balance-card"><div class="card-top"><span>Tổng số dư</span><span class="card-icon">◈</span></div><div class="amount" id="balanceValue">0 ₫</div><div class="card-foot">Thu nhập trừ chi tiêu trong tháng</div></article>
+          <article class="summary-card income-card"><div class="card-top"><span>Tổng thu nhập</span><span class="card-icon">↗</span></div><div class="amount" id="incomeValue">0 ₫</div><div class="card-foot">Các khoản tiền bạn nhận được</div></article>
+          <article class="summary-card expense-card"><div class="card-top"><span>Tổng chi tiêu</span><span class="card-icon">↘</span></div><div class="amount" id="expenseValue">0 ₫</div><div class="card-foot">Các khoản tiền bạn đã chi</div></article>
+        </div>
+        <div class="content-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><h3>Dòng tiền theo ngày</h3><p>Thu nhập và chi tiêu trong tháng đã chọn</p></div></div>
+            <div class="chart-legend"><span><i class="dot income-dot"></i> Thu nhập</span><span><i class="dot expense-dot"></i> Chi tiêu</span></div>
+            <div id="cashflowChart" class="bar-chart"><div class="empty-state">Chưa có dữ liệu để hiển thị</div></div>
+          </article>
+          <article class="panel category-panel">
+            <div class="panel-heading"><div><h3>Chi tiêu theo danh mục</h3><p>Phân bổ chi tiêu trong tháng</p></div></div>
+            <div id="categoryBreakdown" class="category-list"><div class="empty-state">Chưa có dữ liệu</div></div>
+          </article>
+        </div>
+        <article class="panel recent-panel">
+          <div class="panel-heading"><div><h3>Giao dịch gần đây</h3><p>Những khoản thu chi mới nhất</p></div><button class="text-button" data-go="transactions">Xem tất cả →</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Giao dịch</th><th>Danh mục</th><th>Ngày</th><th>Loại</th><th class="align-right">Số tiền</th></tr></thead><tbody id="recentRows"></tbody></table></div>
+        </article>
+      </section>
+
+      <section id="transactionsView" class="view hidden">
+        <div class="section-toolbar">
+          <div><h2>Lịch sử giao dịch</h2><p>Quản lý tất cả khoản thu nhập và chi tiêu.</p></div>
+          <div class="toolbar-actions"><button class="btn btn-outline" id="exportExcel">⇩ Xuất Excel</button><button class="btn btn-primary" id="openAdd2">＋ Thêm giao dịch</button></div>
+        </div>
+        <div class="filter-row">
+          <input id="searchInput" type="search" placeholder="Tìm theo tên giao dịch...">
+          <select id="typeFilter"><option value="all">Tất cả loại</option><option value="income">Thu nhập</option><option value="expense">Chi tiêu</option></select>
+          <select id="categoryFilter"><option value="all">Tất cả danh mục</option></select>
+          <input type="month" id="monthFilter">
+          <button class="btn btn-light" id="clearFilters">Xóa lọc</button>
+        </div>
+        <article class="panel transaction-panel">
+          <div class="table-wrap"><table><thead><tr><th>Giao dịch</th><th>Danh mục</th><th>Ngày</th><th>Loại</th><th class="align-right">Số tiền</th><th class="align-right">Thao tác</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
+          <div class="table-footer" id="tableCount">0 giao dịch</div>
+        </article>
+      </section>
+
+      <section id="reportsView" class="view hidden">
+        <div class="section-toolbar"><div><h2>Báo cáo tài chính</h2><p>Tổng hợp tình hình tài chính theo tháng.</p></div><div class="month-control"><label for="reportMonth">Tháng</label><input type="month" id="reportMonth"></div></div>
+        <div class="summary-grid report-summary">
+          <article class="summary-card balance-card"><div class="card-top"><span>Chênh lệch thu – chi</span><span class="card-icon">◈</span></div><div class="amount" id="reportNet">0 ₫</div></article>
+          <article class="summary-card income-card"><div class="card-top"><span>Thu nhập</span><span class="card-icon">↗</span></div><div class="amount" id="reportIncome">0 ₫</div></article>
+          <article class="summary-card expense-card"><div class="card-top"><span>Chi tiêu</span><span class="card-icon">↘</span></div><div class="amount" id="reportExpense">0 ₫</div></article>
+        </div>
+        <article class="panel report-panel"><div class="panel-heading"><div><h3>Tổng hợp theo danh mục</h3><p>Chi tiết các khoản phát sinh trong tháng</p></div><button class="btn btn-outline" id="exportReport">⇩ Xuất báo cáo Excel</button></div><div class="table-wrap"><table><thead><tr><th>Danh mục</th><th>Số giao dịch</th><th class="align-right">Tổng tiền</th><th class="align-right">Tỷ trọng chi tiêu</th></tr></thead><tbody id="reportRows"></tbody></table></div></article>
+      </section>
+      <footer class="main-footer">MoneyFlow <span>•</span> Quản lý tài chính cá nhân đơn giản và hiệu quả</footer>
+    </main>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header"><div><div class="eyebrow">CẬP NHẬT TÀI CHÍNH</div><h2 id="modalTitle">Thêm giao dịch</h2></div><button class="close-btn" id="closeModal" aria-label="Đóng">×</button></div>
+      <form id="transactionForm">
+        <input type="hidden" id="transactionId">
+        <div class="form-group"><label>Loại giao dịch</label><div class="type-switch"><label><input type="radio" name="type" value="income" checked><span>↗ Thu nhập</span></label><label><input type="radio" name="type" value="expense"><span>↘ Chi tiêu</span></label></div></div>
+        <div class="form-group"><label for="titleInput">Tên giao dịch <b>*</b></label><input id="titleInput" required maxlength="70" placeholder="Ví dụ: Lương tháng 12"></div>
+        <div class="form-row">
+          <div class="form-group"><label for="amountInput">Số tiền (VNĐ) <b>*</b></label><input id="amountInput" type="number" min="1" step="1" required placeholder="0"></div>
+          <div class="form-group"><label for="dateInput">Ngày giao dịch <b>*</b></label><input id="dateInput" type="date" required></div>
+        </div>
+        <div class="form-group"><label for="categoryInput">Danh mục</label><select id="categoryInput"></select></div>
+        <div class="form-group"><label for="noteInput">Ghi chú</label><textarea id="noteInput" rows="3" placeholder="Thông tin bổ sung (không bắt buộc)"></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-light" id="cancelModal">Hủy</button><button type="submit" class="btn btn-primary">Lưu giao dịch</button></div>
+      </form>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
