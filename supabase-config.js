@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://uiemecdqmqxcvsgeregg.supabase.co";
 
-const SUPABASE_ANON_KEY = "DAN_PUBLISHABLE_KEY_CUA_BAN_VAO_DAY";
+const SUPABASE_ANON_KEY = "sb_publishable_xQChRqmPJ6mQPEPZJbIeZg_M3LhhdtU";
 
 window.moneyflowSupabase = window.supabase.createClient(
   SUPABASE_URL,
